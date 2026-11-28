@@ -1,0 +1,12 @@
+{
+  "name": "ak47-sports-nuvio-addon",
+  "version": "1.0.0",
+  "description": "Complemento de AK47 Sports para Nuvio con catálogos en vivo y carátulas",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
