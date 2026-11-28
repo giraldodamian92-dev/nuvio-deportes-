@@ -8,53 +8,33 @@ const KEY = Buffer.from("l9K5bT5xC1wP7pK1", "utf8");
 const IV  = Buffer.from("k5K4nN7oU8hL6l19", "utf8");
 const DEFAULT_POSTER = "https://sport-zfy.com/wp-content/uploads/2026/02/Live_events.png";
 
-// Catálogos principales extraídos de AK47 Sports (apuntando a las listas M3U abiertas)
-const CATALOG_SOURCES = [
-  {
-    name: "Live Events HD",
-    logo: "https://sport-zfy.com/wp-content/uploads/2026/02/Live_events.png",
-    api: "https://axsp.pages.dev/playlist.txt"
-  },
-  {
-    name: "Live Events SD",
-    logo: "https://sport-zfy.com/wp-content/uploads/2026/02/Live_events.png",
-    api: "https://fawasp.pages.dev/playlist.txt"
-  },
-  {
-    name: "FC Event (Fancode Live)",
-    logo: "https://github.com/xmrt624/logo/blob/main/sports/fancode.png?raw=true",
-    api: "https://raw.githubusercontent.com/drmlive/fancode-live-events/refs/heads/main/fancode.m3u"
-  },
-  {
-    name: "SonyLiv Event",
-    logo: "https://upload.wikimedia.org/wikipedia/commons/f/f7/SonyLIV_2020.png",
-    api: "https://raw.githubusercontent.com/drmlive/sliv-live-events/refs/heads/main/sonyliv.m3u"
-  },
-  {
-    name: "Willow Event (Cricket)",
-    logo: "https://img.willow.tv/apps/wlw-nw-lgo.png",
-    api: "https://github.com/sportlive18/Willow-Cricbuzz-Prime-Video-Sport-Live-Event-Auto-Updated-Playlist/raw/refs/heads/main/willow.m3u"
-  },
-  {
-    name: "Sports 2 (Canales TV)",
-    logo: "https://i.ibb.co/v0pdvyc/Spw.png",
-    api: "https://raw.githubusercontent.com/siam3310/cdn-tv/refs/heads/main/siamcdnplaylist.m3u"
-  },
-  {
-    name: "TOFFEE Sports",
-    logo: "https://yt3.googleusercontent.com/q0CJuxOL2f7Duy3hiM3uKArC_Zvji24XVGNfcf2TMqXMxTW6RO3R3tqwH2XAxbcz5TG-d2p6=s900-c-k-c0x00ffffff-no-rj",
-    api: "https://cdn-toffee-playlist.pages.dev/ott_navigator.m3u"
-  },
-  {
-    name: "IPL Highlights",
-    logo: "https://i.ibb.co/0jgh8mDn/1000382555.jpg",
-    api: "https://cricketrtx.rtxcric.workers.dev"
-  },
-  {
-    name: "USA Sports",
-    logo: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEinephOi6XwwTPten-IxRkepn4bF58WhYLt029q0uoS36EZ7a-EuJWME4BKlngbnMu9u3mwv2b5e4z8Zj218eZ4fG6bLGG-PrGAZo3SyqTqAj7hX5BETB8hyhVN47oiidjmPDdiJ0ILNBC-eSvvaQn77zvSxDjd3c8-3OgB0pdVyvcygkQVktfzmpERNA4/s1600/1000026345.png",
-    api: "https://raw.githubusercontent.com/omarmourmiydghjd/main/refs/heads/main/usawe.m3u"
-  }
+const RAW_SOURCES = [
+  "https://axsp.pages.dev/playlist.txt",
+  "https://fawasp.pages.dev/playlist.txt",
+  "https://raw.githubusercontent.com/drmlive/fancode-live-events/refs/heads/main/fancode.m3u",
+  "https://raw.githubusercontent.com/drmlive/sliv-live-events/refs/heads/main/sonyliv.m3u",
+  "https://raw.githubusercontent.com/siam3310/cdn-tv/refs/heads/main/siamcdnplaylist.m3u",
+  "https://cdn-toffee-playlist.pages.dev/ott_navigator.m3u",
+  "https://raw.githubusercontent.com/omarmourmiydghjd/main/refs/heads/main/usawe.m3u"
+];
+
+// Palabras clave para excluir deportes que NO son fútbol
+const EXCLUDE_KEYWORDS = [
+  "formula 1", "f1", "motogp", "cricket", "ipl", "t20", "odi", "test match",
+  "rugby", "nfl", "nba", "mlb", "nhl", "tennis", "atp", "wta", "golf", "pga",
+  "wwe", "ufc", "boxing", "mma", "fiba", "basketball", "baseball", "hockey",
+  "horse", "rally", "snooker", "darts", "cycling", "swimming", "volleyball"
+];
+
+// Palabras clave para confirmar que ES fútbol
+const FOOTBALL_KEYWORDS = [
+  "vs", "fc", "cf", "united", "city", "real ", "barcelona", "atletico", "madrid",
+  "premier", "laliga", "la liga", "serie a", "bundesliga", "ligue 1", "champions",
+  "europa league", "libertadores", "sudamericana", "liga betplay", "liga mx",
+  "selección", "seleccion", "world cup", "mundial", "copa", "football", "futbol",
+  "fútbol", "soccer", "espn", "tnt sports", "dazn", "win sports", "tudn", "dsports",
+  "directv", "movistar", "fox sports", "tyc", "gol ", "bein", "sky sports", "efl",
+  "premiership", "eredivisie", "primeira", "brasileirao", "argentina", "colombia"
 ];
 
 let cacheData = null;
@@ -75,7 +55,40 @@ function decryptAesCbc(base64Str) {
   return decrypted;
 }
 
-function parseM3U(m3uContent, groupName, fallbackLogo) {
+function isSpanish(text) {
+  return /\b(es|esp|español|espanol|latino|lat|win sports|tudn|dsports|directv|tyc|gol|movistar|espn deportes|fox deportes|telemundo|univision|vix|tnt sports|claro|caracol|rcn)\b/i.test(text);
+}
+
+function isFootballOnly(name, group) {
+  const full = `${name} ${group}`.toLowerCase();
+  if (EXCLUDE_KEYWORDS.some(k => full.includes(k))) return false;
+  return FOOTBALL_KEYWORDS.some(k => full.includes(k));
+}
+
+function classifyLeague(name, group) {
+  const full = `${name} ${group}`.toLowerCase();
+  if (isSpanish(full) && !full.includes(" vs ")) {
+    return "📺 Canales de Fútbol en Español";
+  }
+  if (/laliga|la liga|real madrid|barcelona|atletico|sevilla|betis|villarreal|athletic|valencia|girona|espanyol|celta|getafe|osasuna|mallorca|rayo|alaves|las palmas|leganes|valladolid/.test(full)) {
+    return "🇪🇸 LaLiga y Fútbol Español";
+  }
+  if (/premier|efl|championship|arsenal|chelsea|liverpool|manchester|tottenham|newcastle|aston villa|west ham|brighton|everton|fulham|brentford|crystal palace|wolves|bournemouth|nottingham|leicester|ipswich|southampton|rangers|celtic|premiership/.test(full)) {
+    return "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League y Fútbol Británico";
+  }
+  if (/serie a|juventus|inter|milan|napoli|roma|lazio|atalanta|fiorentina|bologna|torino|bundesliga|bayern|dortmund|leverkusen|leipzig|stuttgart|frankfurt|ligue 1|psg|paris|marseille|monaco|lyon|lille/.test(full)) {
+    return "🇪🇺 Serie A, Bundesliga y Ligue 1";
+  }
+  if (/champions|europa league|conference|libertadores|sudamericana|copa america|mundial|world cup|eliminatorias|uefa|fifa/.test(full)) {
+    return "🏆 Copas Internacionales y Selecciones";
+  }
+  if (/liga mx|betplay|colombia|argentina|boca|river|racing|independiente|san lorenzo|brasileirao|flamengo|palmeiras|corinthians|sao paulo|america|chivas|cruz azul|tigres|monterrey|mls|inter miami/.test(full)) {
+    return "🌎 Fútbol Latinoamericano y MLS";
+  }
+  return "⚽ Otros Partidos de Fútbol en Vivo";
+}
+
+function parseM3U(m3uContent) {
   const lines = m3uContent.split(/\r?\n/);
   const list = [];
   let current = null;
@@ -90,9 +103,9 @@ function parseM3U(m3uContent, groupName, fallbackLogo) {
       const groupTitleMatch = line.match(/group-title="([^"]*)"/i);
 
       current = {
-        name: nameMatch ? nameMatch[1].trim() : "Transmisión en vivo",
-        logo: (logoMatch && logoMatch[1]) ? logoMatch[1].trim() : (fallbackLogo || DEFAULT_POSTER),
-        subGroup: (groupTitleMatch && groupTitleMatch[1]) ? groupTitleMatch[1].trim() : groupName,
+        name: nameMatch ? nameMatch[1].trim() : "Partido en vivo",
+        logo: (logoMatch && logoMatch[1]) ? logoMatch[1].trim() : DEFAULT_POSTER,
+        subGroup: (groupTitleMatch && groupTitleMatch[1]) ? groupTitleMatch[1].trim() : "",
         headers: {}
       };
     } else if (line.startsWith("#EXTVLCOPT:") && current) {
@@ -123,94 +136,137 @@ function parseM3U(m3uContent, groupName, fallbackLogo) {
   return list;
 }
 
-async function getSportsData() {
+async function getFootballCatalogs() {
   if (cacheData && Date.now() - cacheTime < 180000) {
     return cacheData;
   }
 
-  const results = await Promise.all(
-    CATALOG_SOURCES.map(async (cat) => {
+  const allRawItems = [];
+
+  await Promise.all(
+    RAW_SOURCES.map(async (url) => {
       try {
-        const plRes = await fetch(cat.api, {
+        const plRes = await fetch(url, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
           }
         });
         let m3uText = (await plRes.text()).trim();
-
         if (!m3uText.startsWith("#EXTM3U") && !m3uText.startsWith("[") && !m3uText.startsWith("{")) {
           try { m3uText = decryptAesCbc(m3uText); } catch (_) {}
         }
-
-        const streams = parseM3U(m3uText, cat.name, cat.logo);
-        return {
-          category: cat.name,
-          logo: cat.logo,
-          streams
-        };
-      } catch (_) {
-        return { category: cat.name, logo: cat.logo, streams: [] };
-      }
+        allRawItems.push(...parseM3U(m3uText));
+      } catch (_) {}
     })
   );
 
-  // Filtrar solo las categorías que devolvieron partidos/canales activos
-  const nonEmpty = results.filter(r => r.streams.length > 0);
-  cacheData = nonEmpty.length > 0 ? nonEmpty : results;
+  // Filtrar solo fútbol y eliminar duplicados exactos de URL
+  const seenUrls = new Set();
+  const grouped = new Map();
+
+  const leagueOrder = [
+    "📺 Canales de Fútbol en Español",
+    "🇪🇸 LaLiga y Fútbol Español",
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League y Fútbol Británico",
+    "🇪🇺 Serie A, Bundesliga y Ligue 1",
+    "🏆 Copas Internacionales y Selecciones",
+    "🌎 Fútbol Latinoamericano y MLS",
+    "⚽ Otros Partidos de Fútbol en Vivo"
+  ];
+
+  for (const title of leagueOrder) grouped.set(title, []);
+
+  for (const item of allRawItems) {
+    if (seenUrls.has(item.url)) continue;
+    if (!isFootballOnly(item.name, item.subGroup)) continue;
+    seenUrls.add(item.url);
+
+    const spanish = isSpanish(`${item.name} ${item.subGroup}`);
+    const league = classifyLeague(item.name, item.subGroup);
+    grouped.get(league).push({
+      ...item,
+      isSpanish: spanish,
+      displayName: spanish ? `🇪🇸 ${item.name}` : item.name
+    });
+  }
+
+  // Dentro de cada liga, poner primero los que tienen etiqueta en español
+  const results = [];
+  for (const [category, streams] of grouped.entries()) {
+    if (streams.length === 0) continue;
+    streams.sort((a, b) => (b.isSpanish ? 1 : 0) - (a.isSpanish ? 1 : 0));
+    results.push({
+      category,
+      logo: DEFAULT_POSTER,
+      streams
+    });
+  }
+
+  if (results.length === 0) {
+    results.push({
+      category: "⚽ Fútbol en Vivo",
+      logo: DEFAULT_POSTER,
+      streams: []
+    });
+  }
+
+  cacheData = results;
   cacheTime = Date.now();
-  return cacheData;
+  return results;
 }
 
 app.get("/", async (req, res) => {
-  const categories = await getSportsData();
+  const categories = await getFootballCatalogs();
   res.json({
     ok: true,
-    addon: "AK47 Sports para Nuvio",
+    addon: "AK47 Fútbol en Vivo",
     manifestUrl: `https://${req.get("host")}/manifest.json`,
     totalCatalogs: categories.length,
     catalogs: categories.map(c => ({ name: c.category, items: c.streams.length }))
   });
 });
 
+// 1. Manifiesto con los 3 recursos obligatorios: catalog, meta y stream
 app.get("/manifest.json", async (req, res) => {
   try {
-    const categories = await getSportsData();
+    const categories = await getFootballCatalogs();
     res.json({
-      id: "org.ak47sports.render.addon",
-      version: "1.1.0",
-      name: "AK47 Sports Live",
+      id: "org.ak47sports.futbol.addon",
+      version: "1.2.0",
+      name: "AK47 Fútbol en Vivo",
       logo: DEFAULT_POSTER,
-      description: "Partidos en vivo, fútbol, críquet y canales deportivos con carátulas",
-      resources: ["catalog", "stream"],
+      description: "Solo fútbol en vivo ordenado por ligas y canales en español",
+      resources: ["catalog", "meta", "stream"],
       types: ["tv"],
       catalogs: categories.map((c, idx) => ({
         type: "tv",
-        id: `ak47_cat_${idx}`,
+        id: `ak47_fut_${idx}`,
         name: c.category
       })),
-      idPrefixes: ["ak47:"]
+      idPrefixes: ["ak47fut:"]
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
+// 2. Catálogos organizados por liga
 app.get("/catalog/tv/:id.json", async (req, res) => {
   try {
-    const categories = await getSportsData();
-    const idx = parseInt(req.params.id.replace("ak47_cat_", ""), 10) || 0;
-    const selected = categories[idx] || { category: "Deportes", logo: DEFAULT_POSTER, streams: [] };
+    const categories = await getFootballCatalogs();
+    const idx = parseInt(req.params.id.replace("ak47_fut_", ""), 10) || 0;
+    const selected = categories[idx] || { category: "Fútbol en Vivo", streams: [] };
 
     const metas = selected.streams.map((s, sIdx) => ({
-      id: `ak47:${idx}:${sIdx}`,
+      id: `ak47fut:${idx}:${sIdx}`,
       type: "tv",
-      name: s.name,
-      poster: s.logo || selected.logo,
-      background: s.logo || selected.logo,
+      name: s.displayName,
+      poster: s.logo || DEFAULT_POSTER,
+      background: s.logo || DEFAULT_POSTER,
       posterShape: "landscape",
-      releaseInfo: "🔴 EN VIVO",
-      genres: [selected.category, s.subGroup].filter(Boolean),
-      description: `🔴 TRANSMISIÓN EN VIVO • ${selected.category}${s.subGroup && s.subGroup !== selected.category ? ` (${s.subGroup})` : ""}`
+      releaseInfo: s.isSpanish ? "🔴 EN VIVO • ESPAÑOL" : "🔴 EN VIVO",
+      genres: [selected.category],
+      description: `${s.isSpanish ? "🇪🇸 Transmisión en Español" : "🌐 Señal Internacional"} • Liga/Sección: ${selected.category}`
     }));
 
     res.json({ metas });
@@ -219,9 +275,39 @@ app.get("/catalog/tv/:id.json", async (req, res) => {
   }
 });
 
+// 3. Metadatos individuales (soluciona el error "Ningún complemento proporciona metadatos")
+app.get("/meta/tv/:id.json", async (req, res) => {
+  try {
+    const categories = await getFootballCatalogs();
+    const cleanId = decodeURIComponent(req.params.id);
+    const [, catIdx, streamIdx] = cleanId.split(":");
+    const cat = categories[parseInt(catIdx, 10)];
+    const ch = cat?.streams?.[parseInt(streamIdx, 10)];
+
+    if (!ch) return res.json({ meta: null });
+
+    res.json({
+      meta: {
+        id: cleanId,
+        type: "tv",
+        name: ch.displayName,
+        poster: ch.logo || DEFAULT_POSTER,
+        background: ch.logo || DEFAULT_POSTER,
+        posterShape: "landscape",
+        releaseInfo: ch.isSpanish ? "🔴 EN VIVO • ESPAÑOL" : "🔴 EN VIVO",
+        genres: [cat.category],
+        description: `Partido / Canal en directo desde ${cat.category}. Pulsa en reproducir para iniciar la señal.`
+      }
+    });
+  } catch (e) {
+    res.json({ meta: null });
+  }
+});
+
+// 4. Reproducción directa del partido seleccionado
 app.get("/stream/tv/:id.json", async (req, res) => {
   try {
-    const categories = await getSportsData();
+    const categories = await getFootballCatalogs();
     const cleanId = decodeURIComponent(req.params.id);
     const [, catIdx, streamIdx] = cleanId.split(":");
     const ch = categories[parseInt(catIdx, 10)]?.streams?.[parseInt(streamIdx, 10)];
@@ -229,8 +315,8 @@ app.get("/stream/tv/:id.json", async (req, res) => {
     if (!ch) return res.json({ streams: [] });
 
     const streamObj = {
-      name: "AK47 Live HD",
-      title: `🔴 ${ch.name}`,
+      name: ch.isSpanish ? "AK47 Fútbol 🇪🇸" : "AK47 Fútbol HD",
+      title: `🔴 ${ch.displayName}`,
       url: ch.url
     };
 
@@ -247,4 +333,4 @@ app.get("/stream/tv/:id.json", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`AK47 Sports Addon activo en puerto ${PORT}`));
+app.listen(PORT, () => console.log(`AK47 Fútbol Addon activo en puerto ${PORT}`));
